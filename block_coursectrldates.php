@@ -34,6 +34,12 @@
  * (timeline, manage, shift, etc.) that set $PAGE->context = context_course.
  */
 class block_coursectrldates extends block_base {
+    /** @var string Marker of faults injected by Behat scenarios. */
+    private const BEHAT_FAULT_MARKER = 'Fault injected by Behat';
+
+    /** @var \WeakMap|null Collected dates per page and course revision (shared by instances). */
+    private static ?\WeakMap $datememo = null;
+
     /**
      * Initialise the block title.
      *
@@ -87,8 +93,6 @@ class block_coursectrldates extends block_base {
      * @return stdClass|null
      */
     public function get_content(): ?stdClass {
-        global $USER;
-
         if ($this->content !== null) {
             return $this->content;
         }
@@ -111,28 +115,175 @@ class block_coursectrldates extends block_base {
             return $this->content;
         }
 
+        // The block is optional on the course page: a failure in the date inventory or the
+        // template must not break that page, so it shows a notice instead (Dates #13).
+        // Access and data-integrity errors are not optional data errors: they propagate.
+        try {
+            $this->content->text = $this->render_block($coursecontext);
+        } catch (\Throwable $e) {
+            if (self::is_critical_error($e)) {
+                throw $e;
+            }
+            $this->report('rendering', $e);
+            $this->content->text = \html_writer::div(
+                s(get_string('block_unavailable', 'block_coursectrldates')),
+                'alert alert-warning block-coursectrldates-unavailable mb-0',
+                ['role' => 'status']
+            );
+        }
+
+        return $this->content;
+    }
+
+    /**
+     * Whether an error must propagate instead of being turned into the block fallback.
+     *
+     * Missing permissions, an expired login or session key and failed database writes or
+     * transactions are not optional data errors; hiding them would mask access-control or
+     * integrity problems (Dates #13, AK2).
+     *
+     * @param \Throwable $e Error.
+     * @return bool
+     */
+    public static function is_critical_error(\Throwable $e): bool {
+        if (
+            $e instanceof \required_capability_exception
+            || $e instanceof \require_login_exception
+            || $e instanceof \dml_write_exception
+            || $e instanceof \dml_transaction_exception
+        ) {
+            return true;
+        }
+        return $e instanceof \moodle_exception
+            && in_array($e->errorcode, ['accessdenied', 'nopermissions', 'requireloginerror', 'invalidsesskey'], true);
+    }
+
+    /**
+     * Collect the course modules and their dates for the course.
+     *
+     * The result is shared by all instances of this block on the same page, so several
+     * instances do not build the inventory several times (Dates #13, AK5). It is keyed by
+     * the course's cache revision, which changes whenever its modules change.
+     *
+     * @param int $courseid Course id.
+     * @return array Two elements: the inventory snapshot and the list of date entries.
+     */
+    protected function collect_dates(int $courseid): array {
+        if (self::$datememo === null) {
+            self::$datememo = new \WeakMap();
+        }
+        self::behat_fault('inventory');
+        $key = $courseid . ':' . (int) get_fast_modinfo($courseid)->get_course()->cacherev;
+        $perpage = self::$datememo[$this->page] ?? [];
+        if (!isset($perpage[$key])) {
+            $snapshot = (new \local_coursectrl\local\inventory\inventory_service())
+                ->build_for_course($courseid);
+            $entries = (new \local_coursectrl\local\analysis\date_collector())
+                ->collect($snapshot->cms);
+            $perpage[$key] = [$snapshot, $entries];
+            self::$datememo[$this->page] = $perpage;
+        }
+        return $perpage[$key];
+    }
+
+    /**
+     * Build the calendar months shown by the block.
+     *
+     * @param int $from First timestamp.
+     * @param int $to Last timestamp.
+     * @param array $entries Date entries.
+     * @param int $now Current time.
+     * @return array Calendar months.
+     */
+    protected function build_calendar(int $from, int $to, array $entries, int $now): array {
+        self::behat_fault('calendar');
+        return (new \local_coursectrl\local\analysis\calendar_grid_builder())->build(
+            $from,
+            $to,
+            $entries,
+            $now,
+            new \local_coursectrl\manager\calendar_manager()
+        );
+    }
+
+    /**
+     * Fault injection for the Behat regression of the fallbacks (Dates #13, AK4).
+     *
+     * Only active on a Behat test site, where the step "the course dates ... fails for
+     * testing" sets the config value; never on a production site.
+     *
+     * @param string $part inventory or calendar.
+     */
+    private static function behat_fault(string $part): void {
+        if (defined('BEHAT_SITE_RUNNING') && get_config('block_coursectrldates', 'behat_fault') === $part) {
+            throw new \coding_exception(self::BEHAT_FAULT_MARKER . ': ' . $part);
+        }
+    }
+
+    /**
+     * Report an optional part that failed, or rethrow a critical error.
+     *
+     * @param string $part Name of the part.
+     * @param \Throwable $e Error.
+     */
+    private function optional_part_failed(string $part, \Throwable $e): void {
+        if (self::is_critical_error($e)) {
+            throw $e;
+        }
+        $this->report($part, $e);
+    }
+
+    /**
+     * Diagnose an optional failure: part, block instance, error class and code, no message.
+     *
+     * A fault injected by a Behat scenario is not reported: Behat fails every page that shows a
+     * debugging message, and the diagnosis itself is covered by PHPUnit.
+     *
+     * @param string $part Name of the part.
+     * @param \Throwable $e Error.
+     */
+    private function report(string $part, \Throwable $e): void {
+        if (
+            defined('BEHAT_SITE_RUNNING') && $e instanceof \coding_exception
+            && strpos($e->getMessage(), self::BEHAT_FAULT_MARKER) !== false
+        ) {
+            return;
+        }
+        debugging(
+            'block_coursectrldates: ' . $part . ' failed for block instance ' . (int) ($this->instance->id ?? 0)
+                . ': ' . get_class($e) . ($e instanceof \moodle_exception ? ' (' . $e->errorcode . ')' : ''),
+            DEBUG_DEVELOPER
+        );
+    }
+
+    /**
+     * Build the block HTML for a course.
+     *
+     * @param \context $coursecontext Course context of the page.
+     * @return string Rendered block body.
+     */
+    protected function render_block(\context $coursecontext): string {
+        global $USER;
+
         $courseid = (int) $coursecontext->instanceid;
         $config   = new \block_coursectrldates\local\config_reader($this->config ?? null);
         $now      = time();
 
         // Single inventory pass shared by calendar and event list.
-        $snapshot   = (new \local_coursectrl\local\inventory\inventory_service())
-            ->build_for_course($courseid);
-        $allentries = (new \local_coursectrl\local\analysis\date_collector())
-            ->collect($snapshot->cms);
+        [$snapshot, $allentries] = $this->collect_dates($courseid);
 
         // Calendar: configured number of weeks from today, not the full course range.
+        // The calendar (holiday markers, providers, caches) is optional: when it fails, the
+        // event list is still shown with a notice in place of the calendar.
         $months = [];
+        $calendarfailed = false;
         if ($config->show_calendar()) {
-            $calendarfrom = $now;
-            $calendarto   = $now + ($config->calendar_weeks() * WEEKSECS);
-            $months = (new \local_coursectrl\local\analysis\calendar_grid_builder())->build(
-                $calendarfrom,
-                $calendarto,
-                $allentries,
-                $now,
-                new \local_coursectrl\manager\calendar_manager()
-            );
+            try {
+                $months = $this->build_calendar($now, $now + ($config->calendar_weeks() * WEEKSECS), $allentries, $now);
+            } catch (\Throwable $e) {
+                $this->optional_part_failed('calendar', $e);
+                $calendarfailed = true;
+            }
         }
 
         // Event list: upcoming events only (timestamp >= now).
@@ -205,14 +356,19 @@ class block_coursectrldates extends block_base {
                 $this->instance->id,
                 $USER->id
             );
-            if (
-                !$splashstate->is_dismissed()
-                && (
-                    $splashstate->is_forced()
-                    || (new \block_coursectrldates\local\setup_help_detector())
-                        ->should_show($courseid, $config, $snapshot->cms)
-                )
-            ) {
+            try {
+                $wanthelp = !$splashstate->is_dismissed()
+                    && (
+                        $splashstate->is_forced()
+                        || (new \block_coursectrldates\local\setup_help_detector())
+                            ->should_show($courseid, $config, $snapshot->cms)
+                    );
+            } catch (\Throwable $e) {
+                // The assistant is optional too: without it the dates are still shown.
+                $this->optional_part_failed('setup help', $e);
+                $wanthelp = false;
+            }
+            if ($wanthelp) {
                 $showhelp = true;
                 // Clear force flag so it is a one-shot display.
                 $splashstate->clear_force();
@@ -249,15 +405,11 @@ class block_coursectrldates extends block_base {
         $data['mainhiddenclass'] = $showhelp ? 'block-coursectrldates-hidden' : '';
         $data['helpdata']      = $helpdata;
         $data['showcalendar'] = $config->show_calendar() && !empty($months);
+        $data['calendarfailed'] = $calendarfailed;
         $data['hascalendar']  = !empty($months);
         $data['months']       = $months;
 
-        $this->content->text = $renderer->render_from_template(
-            'block_coursectrldates/block',
-            $data
-        );
-
-        return $this->content;
+        return $renderer->render_from_template('block_coursectrldates/block', $data);
     }
 
     /**

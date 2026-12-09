@@ -9,7 +9,7 @@ CourseCtrl Dates is a compact Moodle course block showing scheduled activity dat
 ## Requirements
 
 - **Moodle:** 4.5–5.3 declared by `version.php`; installation and tests verified locally on 4.5 and 5.3.
-- **Release:** `1.2.1` (`2026102100`), as declared in `version.php`.
+- **Release:** `1.2.2` (`2026120901`), as declared in `version.php`.
 - **CI and release ZIP:** the workflows live in `.github/workflows/` of the repository and are not part of the release ZIP (export-ignore). Each release ZIP carries `RELEASE-MANIFEST.json` with commit, family versions and the tested matrix.
 - **Required plugin:** [`local_coursectrl`](https://github.com/ralferlebach/moodle-local_coursectrl) `1.4.0` (`2026102100`) or later, as declared in `version.php` (released together as one family).
 - **Install path:** `blocks/coursectrldates`.
@@ -42,6 +42,23 @@ Defined in [`db/access.php`](db/access.php):
 - `block/coursectrldates:addinstance`: add/configure it, including assistant shutdown.
 - `block/coursectrldates:myaddinstance`: system-level personal-dashboard capability, not enabled by default.
 - Shift actions additionally require `local/coursectrl:bulkaction`.
+
+### Access controls of the web service `block_coursectrldates_block_action`
+
+The only mutating service of this block (type `write`, AJAX, login required) dismisses or switches
+off the setup assistant. It checks, in this order, and writes nothing before all checks passed:
+
+1. Parameter types (`instanceid`, `courseid` integers, `action` alphanumeric). AJAX calls need the
+   session key.
+2. The block instance exists **and** is a `coursectrldates` block; otherwise `invalidblockinstance`.
+3. The instance sits directly on the given course's page (its parent context is that course's
+   context); otherwise `invalidcourseid`. Then context validation (`require_login` for the course).
+4. `block/coursectrldates:view` on the block context.
+5. The action: `dismiss_help` only sets a preference of the caller; `disable_help` additionally needs
+   `block/coursectrldates:addinstance` and rewrites only the `configdata` of that `coursectrldates`
+   row, keeping all other settings. Any other action is refused with `invalidaction`.
+
+Students have no `view` capability and therefore cannot use either action.
 
 ## Scheduled tasks
 

@@ -1,0 +1,14 @@
+{
+  "name": "block_coursectrldates-playwright",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Browser user stories for block_coursectrldates against a live Moodle site.",
+  "scripts": {
+    "test": "playwright test",
+    "install-browsers": "playwright install --with-deps chromium"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.11.0",
+    "@playwright/test": "1.56.1"
+  }
+}

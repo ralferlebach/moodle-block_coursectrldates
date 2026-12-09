@@ -63,7 +63,7 @@ class block_action extends external_api {
      * @return bool True on success.
      */
     public static function execute(int $instanceid, int $courseid, string $action): bool {
-        global $USER;
+        global $DB, $USER;
 
         [
             'instanceid' => $instanceid,
@@ -78,11 +78,22 @@ class block_action extends external_api {
             ]
         );
 
+        // Object binding (#15): the instance must exist, be a CourseCtrl Dates block and sit
+        // directly on this course's page. Any other block type in the same course - which the
+        // caller may well be allowed to see - is refused before anything is read or written.
+        $instance = $DB->get_record('block_instances', ['id' => $instanceid], 'id, blockname, parentcontextid', IGNORE_MISSING);
+        if (!$instance || $instance->blockname !== 'coursectrldates') {
+            throw new \moodle_exception('invalidblockinstance', 'error', '', 'coursectrldates');
+        }
         $blockcontext = context_block::instance($instanceid, MUST_EXIST);
 
         // Verify the block instance actually belongs to the given course.
         $coursecontext = $blockcontext->get_course_context(false);
-        if (!$coursecontext || (int) $coursecontext->instanceid !== $courseid) {
+        if (
+            !$coursecontext
+            || (int) $coursecontext->instanceid !== $courseid
+            || (int) $instance->parentcontextid !== (int) $coursecontext->id
+        ) {
             throw new \moodle_exception('invalidcourseid');
         }
 
@@ -133,7 +144,7 @@ class block_action extends external_api {
 
         $record = $DB->get_record(
             'block_instances',
-            ['id' => $instanceid],
+            ['id' => $instanceid, 'blockname' => 'coursectrldates'],
             'id, configdata',
             MUST_EXIST
         );
@@ -153,7 +164,7 @@ class block_action extends external_api {
             'block_instances',
             'configdata',
             base64_encode(serialize($config)),
-            ['id' => $instanceid]
+            ['id' => $instanceid, 'blockname' => 'coursectrldates']
         );
     }
 }

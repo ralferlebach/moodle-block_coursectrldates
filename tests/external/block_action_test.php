@@ -148,4 +148,181 @@ final class block_action_test extends advanced_testcase {
         $this->expectException(\moodle_exception::class);
         block_action::execute($fixture['instanceid'], (int) $fixture['course']->id, 'explode');
     }
+
+    /**
+     * Another block type in the same course is refused; its configuration stays untouched (#15).
+     *
+     * @dataProvider action_provider
+     * @param string $action Action.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('action_provider')]
+    public function test_rejects_other_block_type_in_same_course(string $action): void {
+        global $DB;
+        $this->resetAfterTest();
+        $fixture = $this->create_fixture();
+        $coursecontext = \context_course::instance($fixture['course']->id);
+        $foreignconfig = (object) ['title' => 'Keep me', 'show_help' => '1'];
+        $foreignid = (int) $DB->insert_record('block_instances', (object) [
+            'blockname' => 'html',
+            'parentcontextid' => $coursecontext->id,
+            'showinsubcontexts' => 0,
+            'pagetypepattern' => 'course-view-*',
+            'defaultregion' => 'side-pre',
+            'defaultweight' => 0,
+            'configdata' => base64_encode(serialize($foreignconfig)),
+            'timecreated' => time(),
+            'timemodified' => time(),
+        ]);
+        \context_block::instance($foreignid);
+        $before = $DB->get_field('block_instances', 'configdata', ['id' => $foreignid]);
+        $this->setUser($fixture['user']);
+
+        try {
+            block_action::execute($foreignid, (int) $fixture['course']->id, $action);
+            $this->fail('A foreign block type must be refused');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('invalidblockinstance', $e->errorcode);
+        }
+        $this->assertSame($before, $DB->get_field('block_instances', 'configdata', ['id' => $foreignid]));
+        $this->assertNull(get_user_preferences(
+            \block_coursectrldates\local\splash_state::PREF_PREFIX . $foreignid,
+            null,
+            (int) $fixture['user']->id
+        ));
+    }
+
+    /**
+     * A non-existent instance id is refused without side effects.
+     */
+    public function test_rejects_missing_instance(): void {
+        $this->resetAfterTest();
+        $fixture = $this->create_fixture();
+        $this->setUser($fixture['user']);
+        $this->expectException(\moodle_exception::class);
+        block_action::execute(999999, (int) $fixture['course']->id, 'disable_help');
+    }
+
+    /**
+     * A CourseCtrl Dates block placed in a sub-context of the course (not on the course page) is refused.
+     */
+    public function test_rejects_instance_outside_the_course_page(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $fixture = $this->create_fixture();
+        $page = $this->getDataGenerator()->create_module('page', ['course' => $fixture['course']->id]);
+        $modcontext = \context_module::instance((int) $page->cmid);
+        $nestedid = (int) $DB->insert_record('block_instances', (object) [
+            'blockname' => 'coursectrldates',
+            'parentcontextid' => $modcontext->id,
+            'showinsubcontexts' => 0,
+            'pagetypepattern' => 'mod-page-*',
+            'defaultregion' => 'side-pre',
+            'defaultweight' => 0,
+            'configdata' => '',
+            'timecreated' => time(),
+            'timemodified' => time(),
+        ]);
+        \context_block::instance($nestedid);
+        $this->setUser($fixture['user']);
+        $this->expectException(\moodle_exception::class);
+        block_action::execute($nestedid, (int) $fixture['course']->id, 'disable_help');
+    }
+
+    /**
+     * API contract through the registered web service with a real block context (Dates #15, DoD3).
+     *
+     * Goes through external_api::call_external_function(), i.e. db/services.php, parameter
+     * validation and the AJAX-style error envelope.
+     */
+    public function test_api_contract_through_service_registry(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $fixture = $this->create_fixture((object) ['show_help' => 1, 'list_count' => 7]);
+        $this->setUser($fixture['user']);
+        $courseid = (int) $fixture['course']->id;
+
+        $info = \core_external\external_api::external_function_info('block_coursectrldates_block_action');
+        $this->assertSame('write', $info->type);
+        $this->assertTrue((bool) $info->allowed_from_ajax);
+        $this->assertTrue((bool) $info->loginrequired);
+
+        // AJAX calls need the session key.
+        $nokey = \core_external\external_api::call_external_function(
+            'block_coursectrldates_block_action',
+            ['instanceid' => $fixture['instanceid'], 'courseid' => $courseid, 'action' => 'disable_help'],
+            true
+        );
+        $this->assertTrue($nokey['error']);
+        $this->assertSame(1, (int) $this->read_config($fixture['instanceid'])->show_help);
+        $_POST['sesskey'] = sesskey();
+
+        $ok = \core_external\external_api::call_external_function(
+            'block_coursectrldates_block_action',
+            ['instanceid' => $fixture['instanceid'], 'courseid' => $courseid, 'action' => 'disable_help'],
+            true
+        );
+        $this->assertFalse($ok['error'], json_encode($ok));
+        $this->assertTrue($ok['data']);
+        $config = $this->read_config($fixture['instanceid']);
+        $this->assertSame(0, (int) $config->show_help);
+        $this->assertSame(7, (int) $config->list_count);
+
+        // Another block type in the same course: refused through the same entry point.
+        $html = $this->getDataGenerator()->create_block('html', ['parentcontextid' => \context_course::instance($courseid)->id]);
+        $before = $DB->get_field('block_instances', 'configdata', ['id' => $html->id]);
+        $refused = \core_external\external_api::call_external_function(
+            'block_coursectrldates_block_action',
+            ['instanceid' => (int) $html->id, 'courseid' => $courseid, 'action' => 'disable_help'],
+            true
+        );
+        $this->assertTrue($refused['error']);
+        $this->assertSame('invalidblockinstance', $refused['exception']->errorcode);
+        $this->assertSame($before, $DB->get_field('block_instances', 'configdata', ['id' => $html->id]));
+
+        // Malformed parameters are rejected by the declared parameter types.
+        $bad = \core_external\external_api::call_external_function(
+            'block_coursectrldates_block_action',
+            ['instanceid' => 'x', 'courseid' => $courseid, 'action' => 'disable_help'],
+            true
+        );
+        $this->assertTrue($bad['error']);
+    }
+
+    /**
+     * A non-editing teacher may dismiss the assistant for themselves but not disable it.
+     */
+    public function test_non_editing_teacher_cannot_disable(): void {
+        $this->resetAfterTest();
+        $fixture = $this->create_fixture();
+        $teacher = $this->getDataGenerator()->create_and_enrol($fixture['course'], 'teacher');
+        $this->setUser($teacher);
+        $this->assertTrue(block_action::execute($fixture['instanceid'], (int) $fixture['course']->id, 'dismiss_help'));
+        $this->expectException(\required_capability_exception::class);
+        block_action::execute($fixture['instanceid'], (int) $fixture['course']->id, 'disable_help');
+    }
+
+    /**
+     * A student cannot use the block actions at all.
+     *
+     * @dataProvider action_provider
+     * @param string $action Action.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('action_provider')]
+    public function test_student_cannot_act(string $action): void {
+        $this->resetAfterTest();
+        $fixture = $this->create_fixture();
+        $student = $this->getDataGenerator()->create_and_enrol($fixture['course'], 'student');
+        $this->setUser($student);
+        $this->expectException(\required_capability_exception::class);
+        block_action::execute($fixture['instanceid'], (int) $fixture['course']->id, $action);
+    }
+
+    /**
+     * Both actions.
+     *
+     * @return array
+     */
+    public static function action_provider(): array {
+        return ['dismiss' => ['dismiss_help'], 'disable' => ['disable_help']];
+    }
 }

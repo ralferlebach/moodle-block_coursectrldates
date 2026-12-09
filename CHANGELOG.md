@@ -2,6 +2,21 @@
 
 All notable changes to `block_coursectrldates` are documented here.
 
+## [1.2.2] – Re-audit follow-up (2026120901)
+
+### Fixed
+- `block_coursectrldates_block_action` only accepts instances of this block type placed directly on
+  the given course page; another block's id in the same course is refused before anything is
+  written (#15).
+- A failure while collecting dates or rendering no longer breaks the course page: the block shows
+  an accessible notice and reports part, error class and code via debugging (never the message). A failing calendar keeps the event
+  list with a notice; a failing setup assistant is skipped. Login, permission and write errors
+  still propagate. Several instances on one page share the collected dates (#13).
+- The access controls of the web service are documented in the README (#15).
+
+### Changed
+- CI: sibling plugins from the pinned family state, no PHP 8.1, working MariaDB health check (#12, #14).
+
 ## [1.2.1] – Re-audit fixes (2026102100)
 
 ### Fixed
