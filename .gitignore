@@ -68,3 +68,11 @@ temp/
 *.gz
 *.tgz
 *.7z
+node_modules/
+tests/playwright/test-results/
+tests/playwright/playwright-report/
+coverage/
+*.clover
+
+# Build artefact, added to release ZIPs only.
+RELEASE-MANIFEST.json

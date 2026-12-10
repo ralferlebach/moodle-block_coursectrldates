@@ -30,6 +30,7 @@
     * helpdata       {object}  Scoped context for block_coursectrldates/splash.
     * showcalendar   {bool}    Show the calendar partial.
     * months         {array}   Calendar months.
+    * calendarfailed {bool}    The calendar could not be built; the list is still shown.
     * hasdays        {bool}    Event-list — see block_coursectrldates/event_list.
     * days           {array}   Event-list — see block_coursectrldates/event_list.
     * (all other event_list context variables also at top level)
@@ -66,6 +67,9 @@
         {{#showcalendar}}
             {{> block_coursectrldates/calendar }}
         {{/showcalendar}}
+        {{#calendarfailed}}
+            <p class="small text-muted mb-2" role="status" data-region="coursectrldates-calendar-unavailable">{{#str}}calendar_unavailable, block_coursectrldates{{/str}}</p>
+        {{/calendarfailed}}
         {{> block_coursectrldates/event_list }}
     </div>
 </div>

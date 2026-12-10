@@ -74,6 +74,20 @@ class behat_block_coursectrldates extends behat_base {
     }
 
     /**
+     * Make one optional part of the block fail on this Behat site (fault injection).
+     *
+     * @Given the course dates :part fails for testing
+     * @param string $part inventory or calendar.
+     * @return void
+     */
+    public function the_course_dates_part_fails_for_testing(string $part): void {
+        if (!in_array($part, ['inventory', 'calendar'], true)) {
+            throw new \coding_exception('Unknown part: ' . $part);
+        }
+        set_config('behat_fault', $part, 'block_coursectrldates');
+    }
+
+    /**
      * Directly disable the Termin-Assistent in the block's config for a course.
      *
      * Simulates the effect of clicking "Abschalten" without going through the UI,
