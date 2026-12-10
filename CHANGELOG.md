@@ -2,6 +2,17 @@
 
 All notable changes to `block_coursectrldates` are documented here.
 
+## [1.2.3] – Consolidated CI and re-audit corrections (2026120902)
+
+### Fixed
+- Refused block actions are asserted to write nothing: no block instance, preference or
+  configuration change for a foreign course, missing instance, missing capability or invalid action (#15).
+
+### Changed
+- One canonical CI workflow (`ci.yml`) replaces the dev, main and Playwright copies. `local_coursectrl`
+  is installed at the exact pinned commit with `--extra-plugins` and verified before any test (#12, #14,
+  #16). `RELEASE-MANIFEST.json` removed.
+
 ## [1.2.2] – Re-audit follow-up (2026120901)
 
 ### Fixed

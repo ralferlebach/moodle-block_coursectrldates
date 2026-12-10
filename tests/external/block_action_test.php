@@ -77,6 +77,48 @@ final class block_action_test extends advanced_testcase {
     }
 
     /**
+     * Snapshot of everything a block action could write: every block instance and every user preference.
+     *
+     * @return array
+     */
+    private function state(): array {
+        global $DB;
+        return [
+            'blocks' => $DB->get_records('block_instances', null, 'id', 'id, blockname, parentcontextid, configdata, timemodified'),
+            'preferences' => $DB->get_records('user_preferences', null, 'id', 'id, userid, name, value'),
+        ];
+    }
+
+    /**
+     * Run a block action that must be refused and assert that nothing changed (Dates #15, AK4).
+     *
+     * @param int $instanceid Block instance id passed to the service.
+     * @param int $courseid Course id passed to the service.
+     * @param string $action Action.
+     * @param string $exception Expected exception class.
+     * @param string|null $errorcode Expected error code, if any.
+     */
+    private function assert_refused_unchanged(
+        int $instanceid,
+        int $courseid,
+        string $action,
+        string $exception,
+        ?string $errorcode = null
+    ): void {
+        $before = $this->state();
+        try {
+            block_action::execute($instanceid, $courseid, $action);
+            $this->fail("The action '$action' must be refused");
+        } catch (\moodle_exception $e) {
+            $this->assertInstanceOf($exception, $e);
+            if ($errorcode !== null) {
+                $this->assertSame($errorcode, $e->errorcode);
+            }
+        }
+        $this->assertEquals($before, $this->state(), 'A refused block action must not write anything');
+    }
+
+    /**
      * Disabling the help keeps existing settings and stores show_help = 0.
      */
     public function test_disable_help_updates_existing_config(): void {
@@ -132,9 +174,15 @@ final class block_action_test extends advanced_testcase {
         $fixture = $this->create_fixture();
         $other = $this->getDataGenerator()->create_course();
         $this->setUser($fixture['user']);
-
-        $this->expectException(\moodle_exception::class);
-        block_action::execute($fixture['instanceid'], (int) $other->id, 'dismiss_help');
+        foreach (['dismiss_help', 'disable_help'] as $action) {
+            $this->assert_refused_unchanged(
+                $fixture['instanceid'],
+                (int) $other->id,
+                $action,
+                \moodle_exception::class,
+                'invalidcourseid'
+            );
+        }
     }
 
     /**
@@ -144,9 +192,13 @@ final class block_action_test extends advanced_testcase {
         $this->resetAfterTest();
         $fixture = $this->create_fixture();
         $this->setUser($fixture['user']);
-
-        $this->expectException(\moodle_exception::class);
-        block_action::execute($fixture['instanceid'], (int) $fixture['course']->id, 'explode');
+        $this->assert_refused_unchanged(
+            $fixture['instanceid'],
+            (int) $fixture['course']->id,
+            'explode',
+            \moodle_exception::class,
+            'invalidaction'
+        );
     }
 
     /**
@@ -177,12 +229,13 @@ final class block_action_test extends advanced_testcase {
         $before = $DB->get_field('block_instances', 'configdata', ['id' => $foreignid]);
         $this->setUser($fixture['user']);
 
-        try {
-            block_action::execute($foreignid, (int) $fixture['course']->id, $action);
-            $this->fail('A foreign block type must be refused');
-        } catch (\moodle_exception $e) {
-            $this->assertSame('invalidblockinstance', $e->errorcode);
-        }
+        $this->assert_refused_unchanged(
+            $foreignid,
+            (int) $fixture['course']->id,
+            $action,
+            \moodle_exception::class,
+            'invalidblockinstance'
+        );
         $this->assertSame($before, $DB->get_field('block_instances', 'configdata', ['id' => $foreignid]));
         $this->assertNull(get_user_preferences(
             \block_coursectrldates\local\splash_state::PREF_PREFIX . $foreignid,
@@ -198,8 +251,15 @@ final class block_action_test extends advanced_testcase {
         $this->resetAfterTest();
         $fixture = $this->create_fixture();
         $this->setUser($fixture['user']);
-        $this->expectException(\moodle_exception::class);
-        block_action::execute(999999, (int) $fixture['course']->id, 'disable_help');
+        foreach (['dismiss_help', 'disable_help'] as $action) {
+            $this->assert_refused_unchanged(
+                999999,
+                (int) $fixture['course']->id,
+                $action,
+                \moodle_exception::class,
+                'invalidblockinstance'
+            );
+        }
     }
 
     /**
@@ -224,8 +284,15 @@ final class block_action_test extends advanced_testcase {
         ]);
         \context_block::instance($nestedid);
         $this->setUser($fixture['user']);
-        $this->expectException(\moodle_exception::class);
-        block_action::execute($nestedid, (int) $fixture['course']->id, 'disable_help');
+        foreach (['dismiss_help', 'disable_help'] as $action) {
+            $this->assert_refused_unchanged(
+                $nestedid,
+                (int) $fixture['course']->id,
+                $action,
+                \moodle_exception::class,
+                'invalidcourseid'
+            );
+        }
     }
 
     /**
@@ -297,8 +364,12 @@ final class block_action_test extends advanced_testcase {
         $teacher = $this->getDataGenerator()->create_and_enrol($fixture['course'], 'teacher');
         $this->setUser($teacher);
         $this->assertTrue(block_action::execute($fixture['instanceid'], (int) $fixture['course']->id, 'dismiss_help'));
-        $this->expectException(\required_capability_exception::class);
-        block_action::execute($fixture['instanceid'], (int) $fixture['course']->id, 'disable_help');
+        $this->assert_refused_unchanged(
+            $fixture['instanceid'],
+            (int) $fixture['course']->id,
+            'disable_help',
+            \required_capability_exception::class
+        );
     }
 
     /**
@@ -313,8 +384,12 @@ final class block_action_test extends advanced_testcase {
         $fixture = $this->create_fixture();
         $student = $this->getDataGenerator()->create_and_enrol($fixture['course'], 'student');
         $this->setUser($student);
-        $this->expectException(\required_capability_exception::class);
-        block_action::execute($fixture['instanceid'], (int) $fixture['course']->id, $action);
+        $this->assert_refused_unchanged(
+            $fixture['instanceid'],
+            (int) $fixture['course']->id,
+            $action,
+            \required_capability_exception::class
+        );
     }
 
     /**
