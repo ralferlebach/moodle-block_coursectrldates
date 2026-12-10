@@ -66,9 +66,7 @@ final class privacy_provider_test extends provider_testcase {
         $user = $this->getDataGenerator()->create_user();
         provider::export_user_preferences($user->id);
 
-        $writer = \core_privacy\local\request\writer::with_context(
-            \context_system::instance()
-        );
+        $writer = $this->test_writer(\context_system::instance());
         // The writer should have no preferences recorded for our plugin.
         $prefs = $writer->get_user_preferences('block_coursectrldates');
         $this->assertEmpty((array) $prefs);
@@ -86,9 +84,7 @@ final class privacy_provider_test extends provider_testcase {
 
         provider::export_user_preferences($user->id);
 
-        $writer = \core_privacy\local\request\writer::with_context(
-            \context_system::instance()
-        );
+        $writer = $this->test_writer(\context_system::instance());
         $prefs = (array) $writer->get_user_preferences('block_coursectrldates');
         $this->assertNotEmpty($prefs, 'No preferences exported despite dismiss being set.');
 
@@ -110,9 +106,7 @@ final class privacy_provider_test extends provider_testcase {
 
         provider::export_user_preferences($usera->id);
 
-        $writer = \core_privacy\local\request\writer::with_context(
-            \context_system::instance()
-        );
+        $writer = $this->test_writer(\context_system::instance());
         $prefs = (array) $writer->get_user_preferences('block_coursectrldates');
         $this->assertNotEmpty($prefs);
 
@@ -125,5 +119,19 @@ final class privacy_provider_test extends provider_testcase {
                 "Unexpected preference key: $k"
             );
         }
+    }
+
+    /**
+     * The privacy test content writer for a context.
+     *
+     * @param \context $context Context.
+     * @return \core_privacy\tests\request\content_writer
+     */
+    private function test_writer(\context $context): \core_privacy\tests\request\content_writer {
+        $writer = \core_privacy\local\request\writer::with_context($context);
+        if (!$writer instanceof \core_privacy\tests\request\content_writer) {
+            throw new \coding_exception('privacy tests require the test content writer');
+        }
+        return $writer;
     }
 }

@@ -1,10 +1,11 @@
 {
-  "comment": "Family state this plugin is tested against: exact sibling commits (no branches) and what the plugin requires of them. verify_family.php checks it after install.",
+  "comment": "Family state this plugin is tested against: exact sibling commits (no branches), their full git tree for verification, and what the plugin requires of them. fetch_family.sh verifies the tree; verify_family.php checks requirements after install.",
   "component": "block_coursectrldates",
   "siblings": {
     "local_coursectrl": {
       "repository": "https://github.com/ralferlebach/moodle-local_coursectrl.git",
-      "sha": "ff3652c7116956966a6a4b066afc59f1a220f40e",
+      "sha": "c71f0774cb7b789acd8ad66ccfe7e02352e287f7",
+      "source_ref": "development",
       "requires": {
         "version": 2026102100,
         "classes": [
@@ -18,7 +19,8 @@
           "local/coursectrl:view",
           "local/coursectrl:viewownrecommendations"
         ]
-      }
+      },
+      "tree": "bca958a17d12f8dd2bb9c03a49707280bcc49f2b"
     }
   }
 }

@@ -28,6 +28,9 @@
 
 require_once(__DIR__ . '/../../config.php');
 
+// Globals set up by config.php, declared for static analysis.
+global $DB, $USER;
+
 $instanceid = required_param('instanceid', PARAM_INT);
 $courseid   = required_param('courseid', PARAM_INT);
 
