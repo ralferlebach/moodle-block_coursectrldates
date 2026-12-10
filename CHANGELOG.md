@@ -2,6 +2,13 @@
 
 All notable changes to `block_coursectrldates` are documented here.
 
+## [1.2.0] – CI without pins (2026121000)
+
+### Changed
+- CI: `local_coursectrl` is fetched from the newest commit of `development` (else `main`) instead of a
+  pinned commit; Moodle checks the dependency of `version.php` during the install. The separate
+  verifier `.github/scripts/verify_family.php` is gone.
+
 ## [1.2.3] – Consolidated CI and re-audit corrections (2026120902)
 
 ### Fixed

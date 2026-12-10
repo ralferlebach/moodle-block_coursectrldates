@@ -1,26 +1,13 @@
 {
-  "comment": "Family state this plugin is tested against: exact sibling commits (no branches), their full git tree for verification, and what the plugin requires of them. fetch_family.sh verifies the tree; verify_family.php checks requirements after install.",
+  "comment": "Siblings this plugin is tested with: the newest commit of the first existing branch (no pins). Moodle checks $plugin->dependencies of version.php when the sibling is installed; an unmet dependency fails the install step.",
   "component": "block_coursectrldates",
   "siblings": {
     "local_coursectrl": {
       "repository": "https://github.com/ralferlebach/moodle-local_coursectrl.git",
-      "sha": "c71f0774cb7b789acd8ad66ccfe7e02352e287f7",
-      "source_ref": "development",
-      "requires": {
-        "version": 2026102100,
-        "classes": [
-          "local_coursectrl\\local\\learner\\learner_service",
-          "local_coursectrl\\local\\navigation\\activity_links",
-          "local_coursectrl\\local\\inventory\\inventory_service",
-          "local_coursectrl\\local\\analysis\\date_collector",
-          "local_coursectrl\\manager\\calendar_manager"
-        ],
-        "capabilities": [
-          "local/coursectrl:view",
-          "local/coursectrl:viewownrecommendations"
-        ]
-      },
-      "tree": "bca958a17d12f8dd2bb9c03a49707280bcc49f2b"
+      "branches": [
+        "development",
+        "main"
+      ]
     }
   }
 }
