@@ -73,6 +73,43 @@
     line-height: 1;
 }
 
+/* An entry takes the space beside its shift button; a long name is shortened, never its icons. */
+.block-coursectrldates .block-coursectrldates-entry {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.block-coursectrldates .block-coursectrldates-entry .icon {
+    flex-shrink: 0;
+}
+
+/* Days with dates: the link fills the cell, so the target is as large as the day. */
+.block-coursectrldates .block-coursectrldates-day {
+    display: block;
+    color: inherit;
+    text-decoration: underline;
+}
+
+.block-coursectrldates .block-coursectrldates-day:focus-visible,
+.block-coursectrldates [tabindex="-1"]:focus-visible {
+    outline: 2px solid currentcolor;
+    outline-offset: 1px;
+}
+
+/* Forced colours remove backgrounds: days with dates and today keep a border. */
+@media (forced-colors: active) {
+    .block-coursectrldates .cc-primary,
+    .block-coursectrldates .cc-danger,
+    .block-coursectrldates .cc-today {
+        border: 2px solid currentcolor;
+    }
+
+    .block-coursectrldates .cc-today {
+        border-style: double;
+        border-width: 4px;
+    }
+}
+
 /* Month links on the coloured month header: inherit the dark body colour (WCAG AA contrast)
    and keep an underline so they remain recognisable as links. */
 .block-coursectrldates .coursectrl-cal-monthlink {

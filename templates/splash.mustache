@@ -28,9 +28,9 @@
     URL is required in the template.
 
     Actions:
-    * "Ja"         — external service dismiss_help + navigate to manage.php.
-    * "Nein"       — remove card from DOM, reveal block content (no server call).
-    * "Abschalten" — external service disable_help + reload; only shown to users
+    * "Check dates now" — external service dismiss_help + navigate to manage.php.
+    * "Later" — remove card from DOM, reveal block content (no server call); the hint says so.
+    * "Switch off for this course" — confirmation, external service disable_help + reload; only shown to users
                      with addinstance capability.
 
     Context variables required for this template:
@@ -53,9 +53,9 @@
         "managepageurl": "/local/coursectrl/manage.php?courseid=2",
         "instanceid":    3,
         "courseid":      2,
-        "label_yes":     "Ja",
-        "label_later":   "Nein",
-        "label_no":      "Abschalten",
+        "label_yes":     "Jetzt Termine prüfen",
+        "label_later":   "Später",
+        "label_no":      "Für diesen Kurs deaktivieren",
         "canmanage":     true
     }
 }}
@@ -80,7 +80,8 @@
             </a>
             <button type="button"
                     class="btn btn-outline-secondary btn-sm block-coursectrldates-helpbtn"
-                    data-action="defer-help">
+                    data-action="defer-help"
+                    aria-describedby="coursectrldates-later-{{instanceid}}">
                 {{label_later}}
             </button>
             {{#canmanage}}
@@ -93,5 +94,6 @@
             </button>
             {{/canmanage}}
         </div>
+        <p class="small text-muted mt-2 mb-0" id="coursectrldates-later-{{instanceid}}">{{#str}}help_later_hint, block_coursectrldates{{/str}}</p>
     </div>
 </div>

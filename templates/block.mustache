@@ -63,7 +63,7 @@
             {{> block_coursectrldates/splash }}
         {{/helpdata}}
     {{/showhelp}}
-    <div data-region="coursectrldates-main" class="block-coursectrldates-main {{mainhiddenclass}}">
+    <div data-region="coursectrldates-main" tabindex="-1" class="block-coursectrldates-main {{mainhiddenclass}}">
         {{#showcalendar}}
             {{> block_coursectrldates/calendar }}
         {{/showcalendar}}
@@ -75,6 +75,7 @@
 </div>
 {{#js}}
 require(['block_coursectrldates/block'], function(B) {
-    B.init(document.querySelector('[data-region="block-coursectrldates"]'));
+    // Every instance on the page; init() ignores the ones that are ready.
+    document.querySelectorAll('[data-region="block-coursectrldates"]').forEach(B.init);
 });
 {{/js}}

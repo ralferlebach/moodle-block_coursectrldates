@@ -326,6 +326,50 @@ final class block_content_test extends advanced_testcase {
     }
 
     /**
+     * Days with dates are links: to the list when it contains the day, otherwise to the timeline (#7).
+     *
+     * @dataProvider timezone_provider
+     * @param string $timezone Time zone of the viewer.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('timezone_provider')]
+    public function test_calendar_days_lead_to_their_dates(string $timezone): void {
+        global $DB, $USER;
+        [$course, $record, $page] = $this->setup_course();
+        $USER->timezone = $timezone;
+        $late = $this->getDataGenerator()->create_module('assign', ['course' => $course->id, 'name' => 'Second',
+            'duedate' => time() + 4 * DAYSECS]);
+        $record->configdata = base64_encode(serialize((object) ['list_mode' => 'count', 'list_count' => 1, 'show_help' => 0,
+            'show_calendar' => 1, 'calendar_weeks' => 4]));
+        $html = block_instance('coursectrldates', $record, $page)->get_content()->text;
+        $dom = new \DOMDocument();
+        @$dom->loadHTML('<?xml encoding="utf-8"?>' . $html);
+        $xpath = new \DOMXPath($dom);
+        $hrefs = [];
+        foreach ($dom->getElementsByTagName('a') as $link) {
+            if ($link->getAttribute('class') !== 'block-coursectrldates-day') {
+                continue;
+            }
+            $hrefs[] = $link->getAttribute('href');
+            $this->assertStringContainsString('1 date', $link->getAttribute('aria-label'));
+        }
+        $duedate = (int) $DB->get_field('assign', 'duedate', ['id' => $late->id]);
+        $listed = 'ccd-' . $record->id . '-day-' . userdate($duedate - 2 * DAYSECS, '%Y-%m-%d', 99, false);
+        $this->assertSame('#' . $listed, $hrefs[0]);
+        $this->assertSame(1, $xpath->query('//*[@id="' . $listed . '"]')->length, 'The target exists');
+        $this->assertStringContainsString('focus_day=' . userdate($duedate, '%Y-%m-%d', 99, false), $hrefs[1]);
+        $this->assertSame(1, $xpath->query('//*[@aria-current="date"]')->length, 'Today is marked once');
+    }
+
+    /**
+     * Time zones of viewers.
+     *
+     * @return array[]
+     */
+    public static function timezone_provider(): array {
+        return ['server' => ['99'], 'west' => ['Pacific/Honolulu'], 'east' => ['Pacific/Auckland']];
+    }
+
+    /**
      * Several instances on one page build the inventory once (Dates #13, AK5).
      */
     public function test_instances_share_the_inventory(): void {

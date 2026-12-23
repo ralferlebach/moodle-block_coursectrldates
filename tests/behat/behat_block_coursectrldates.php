@@ -352,6 +352,9 @@ class behat_block_coursectrldates extends behat_base {
             );
         }
         $node->click();
+        // The confirmation names the scope; only its button starts the request.
+        $confirm = $this->find('css', '.modal.show [data-action="save"]');
+        $confirm->click();
         // Wait for the POST to complete and the page to reload.
         // After reload: no splash rendered, main content visible (no hidden class).
         $this->getSession()->wait(

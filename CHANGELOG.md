@@ -5,9 +5,35 @@ All notable changes to `block_coursectrldates` are documented here.
 ## [1.2.0] – CI without pins (2026121000)
 
 ### Changed
-- CI: `local_coursectrl` is fetched from the newest commit of `development` (else `main`) instead of a
-  pinned commit; Moodle checks the dependency of `version.php` during the install. The separate
-  verifier `.github/scripts/verify_family.php` is gone.
+- CI: notices and deprecations in the PHPUnit summary fail the job; Moodle 5.2 and later no longer turn
+  them into failures themselves.
+- CI: `local_coursectrl` is fetched from the newest commit of `development` (`main` only when
+  `development` does not exist; any other fetch error fails the job) instead of a pinned commit; Moodle
+  checks the dependency of `version.php` during the install. The separate verifier
+  `.github/scripts/verify_family.php` and the family version lockstep check are gone.
+- "Turn off" of the Scheduling Assistant asks first: it names the scope (all teachers of the course) and
+  how to turn it on again. A short text says that "No" only lasts until the page is reloaded (#6).
+- Every block instance on a page is initialised, each only once (#8).
+
+- The assistant's buttons say what they do: "Check dates now", "Later", "Switch off for this course";
+  a text below states how far each reaches (#7).
+- Days with dates are links: to the list, or to the timeline for days the list does not contain. Links to
+  the timeline are only shown to people who may open it (#7).
+- Shift actions form a named group and name what they move (#7).
+
+### Added
+- Measured cost of the block on the course page (`docs/performance.md`, #9).
+- An entry whose activity is gone or out of reach is explained instead of linked like a normal one (#7).
+- Browser stories for 320 to 1280 px, Boost and Classic, dark, forced colours, keyboard, two blocks on one
+  page, and the existence of every style class (`tests/playwright/presentation.spec.js`, #7, #8).
+- Unit tests for the state of the assistant (`tests/js/block.test.js`), run by the CI (#6).
+
+### Fixed
+- A long activity name cut off the magnifier and the cog; now only the name is shortened (#7).
+- Calendar days 1 to 9 of a month did not lead to their dates (key without leading zero).
+- After "Later" the focus moves to the dates that appear instead of getting lost; ids are unique with
+  several blocks on a page (#8).
+- Backslashes in three German texts.
 
 ## [1.2.3] – Consolidated CI and re-audit corrections (2026120902)
 

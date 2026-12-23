@@ -32,6 +32,7 @@
     * shiftslotlabel     {string}
     * shiftfollowinglabel {string}
     * shiftentrylabel    {string}
+    * instanceid         {int}    Block instance, for unique ids when several blocks are on a page.
     * canshift           {bool}   True when user has local/coursectrl:bulkaction.
 
     Example context (json):
@@ -52,6 +53,7 @@
                     "name": "Glossar",
                     "modname": "glossary",
                     "field": "Erinnerung in der Zeitleiste setzen",
+                    "unreachable": false,
                     "activityurl": "/course/section.php?id=3#module-5",
                     "viewurl": "/mod/glossary/view.php?id=5",
                     "settingsurl": "/course/modedit.php?update=5&return=1",
@@ -69,6 +71,7 @@
         "shiftslotlabel": "Shift this time slot",
         "shiftfollowinglabel": "Shift following dates",
         "shiftentrylabel": "Shift this date",
+        "instanceid": 3,
         "canshift": true
     }
 }}
@@ -76,9 +79,10 @@
 
     {{#hasdays}}
     {{#days}}
-    <div class="card mb-2{{#ispast}} opacity-75{{/ispast}}" data-daykey="{{daykey}}">
+    <div class="card mb-2" data-region="coursectrldates-day" data-daykey="{{daykey}}">
         <div class="card-header py-1 d-flex align-items-center gap-2"
-             id="ccd-day-{{daykey}}">
+             id="ccd-{{instanceid}}-day-{{daykey}}"
+             tabindex="-1">
             <span class="{{#ispast}}text-muted{{/ispast}}">{{dayformatted}}</span>
         </div>
         {{#slots}}
@@ -86,18 +90,20 @@
             <div class="d-flex align-items-center justify-content-between mb-1">
                 <span class="small text-muted">{{timeformatted}}</span>
                 {{#canshift}}
-                <span class="d-flex gap-1">
+                <span class="d-flex gap-1" role="group" aria-label="{{#str}} shift_group, block_coursectrldates, {{timeformatted}} {{/str}}">
                     <a href="{{shiftsloturl}}"
+                       data-link="shift"
                        class="btn btn-sm btn-outline-secondary p-1 lh-1 block-coursectrldates-shiftbtn ccwf-tl-btn"
                        title="{{shiftslotlabel}}"
                        aria-label="{{shiftslotlabel}}">
-                        <i class="fa fa-calendar-day fa-sm"></i>
+                        <i class="fa fa-calendar-day fa-sm" aria-hidden="true"></i>
                     </a>
                     <a href="{{shiftfollowingurl}}"
+                       data-link="shift"
                        class="btn btn-sm btn-outline-secondary p-1 lh-1 block-coursectrldates-shiftbtn ccwf-tl-btn"
                        title="{{shiftfollowinglabel}}"
                        aria-label="{{shiftfollowinglabel}}">
-                        <i class="fa fa-calendar-days fa-sm"></i>
+                        <i class="fa fa-calendar-days fa-sm" aria-hidden="true"></i>
                     </a>
                 </span>
                 {{/canshift}}
@@ -106,20 +112,27 @@
                 {{#entries}}
                 <li class="list-group-item d-flex align-items-center
                             justify-content-between py-1 px-0">
-                    <span class="text-truncate me-2">
+                    <span class="me-2 block-coursectrldates-entry">
+                        <span class="d-flex align-items-center">
                         {{#pix}}monologo, mod_{{modname}}, {{modname}}{{/pix}}
-                        <a href="{{activityurl}}" data-link="position">{{name}}</a>{{#viewurl}}<a href="{{viewurl}}" class="ms-1 text-decoration-none" title="{{#str}} link_view, block_coursectrldates {{/str}}" aria-label="{{#str}} link_view, block_coursectrldates {{/str}}: {{name}}" data-link="view"><i class="fa fa-search" aria-hidden="true"></i></a>{{/viewurl}}{{#settingsurl}}<a href="{{settingsurl}}" class="ms-1 text-decoration-none" title="{{#str}} link_settings, block_coursectrldates {{/str}}" aria-label="{{#str}} link_settings, block_coursectrldates {{/str}}: {{name}}" data-link="settings"><i class="fa fa-cog" aria-hidden="true"></i></a>{{/settingsurl}}<br>
+                        {{^unreachable}}<a href="{{activityurl}}" class="text-truncate" title="{{name}}" data-link="position">{{name}}</a>{{/unreachable}}{{#unreachable}}<span class="text-truncate" title="{{name}}">{{name}}</span>{{/unreachable}}{{#viewurl}}<a href="{{viewurl}}" class="ms-1 text-decoration-none" title="{{#str}} link_view, block_coursectrldates {{/str}}" aria-label="{{#str}} link_view, block_coursectrldates {{/str}}: {{name}}" data-link="view"><i class="fa fa-search" aria-hidden="true"></i></a>{{/viewurl}}{{#settingsurl}}<a href="{{settingsurl}}" class="ms-1 text-decoration-none" title="{{#str}} link_settings, block_coursectrldates {{/str}}" aria-label="{{#str}} link_settings, block_coursectrldates {{/str}}: {{name}}" data-link="settings"><i class="fa fa-cog" aria-hidden="true"></i></a>{{/settingsurl}}
+                        </span>
                         <span class="badge bg-light border text-muted ms-1">
                             {{field}}
                         </span>
+                        {{#unreachable}}
+                        <span class="d-block small text-wrap" data-region="coursectrldates-unreachable">{{#str}} entry_unreachable, block_coursectrldates {{/str}}
+                            {{#timelineurl}}<a href="{{timelineurl}}" data-link="timeline">{{opentimelinelabel}}</a>{{/timelineurl}}</span>
+                        {{/unreachable}}
                     </span>
                     <span class="flex-shrink-0">
                         {{#canshift}}
                         <a href="{{shiftentryurl}}"
+                           data-link="shift"
                            class="btn btn-sm btn-outline-secondary p-1 lh-1 block-coursectrldates-shiftbtn ccwf-tl-btn"
                            title="{{shiftentrylabel}}"
-                           aria-label="{{shiftentrylabel}}">
-                            <i class="fa fa-calendar-day fa-sm"></i>
+                           aria-label="{{shiftentrylabel}}: {{name}}, {{field}}">
+                            <i class="fa fa-calendar-day fa-sm" aria-hidden="true"></i>
                         </a>
                         {{/canshift}}
                     </span>
@@ -133,25 +146,17 @@
 
     {{#istruncated}}
     <p class="small text-muted mb-1">{{shown}} / {{total}}</p>
-    <a href="{{timelineurl}}"
-       class="btn btn-sm btn-outline-secondary d-block mb-2">
-        {{viewalllabel}}
-    </a>
-    {{/istruncated}}
-    {{^istruncated}}
-    <a href="{{timelineurl}}"
-       class="btn btn-sm btn-outline-secondary d-block mt-1 mb-1">
-        {{opentimelinelabel}}
-    </a>
     {{/istruncated}}
     {{/hasdays}}
 
     {{^hasdays}}
     <p class="text-muted small mb-2">{{noeventsmessage}}</p>
-    <a href="{{timelineurl}}"
-       class="btn btn-sm btn-outline-secondary d-block">
-        {{opentimelinelabel}}
-    </a>
     {{/hasdays}}
+    {{#timelineurl}}
+    <a href="{{timelineurl}}"
+       class="btn btn-sm btn-outline-secondary d-block mb-1" data-link="timeline">
+        {{#istruncated}}{{viewalllabel}}{{/istruncated}}{{^istruncated}}{{opentimelinelabel}}{{/istruncated}}
+    </a>
+    {{/timelineurl}}
 
 </div>

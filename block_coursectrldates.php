@@ -400,6 +400,10 @@ class block_coursectrldates extends block_base {
         // The page renderer, not the global $OUTPUT: blocks can render during page setup.
         $renderer = $this->page->get_renderer('core');
         $data = $eventlist->export_for_template($renderer);
+        $data['instanceid']   = (int) $this->instance->id;
+        // The timeline is a page of local_coursectrl with its own permission: no link that ends in an error.
+        $mayopen = has_capability('local/coursectrl:view', $coursecontext);
+        $data['timelineurl']  = $mayopen ? $data['timelineurl'] : '';
         $data['canshift']     = $canshift;
         $data['showhelp']      = $showhelp;
         $data['mainhiddenclass'] = $showhelp ? 'block-coursectrldates-hidden' : '';
@@ -407,9 +411,57 @@ class block_coursectrldates extends block_base {
         $data['showcalendar'] = $config->show_calendar() && !empty($months);
         $data['calendarfailed'] = $calendarfailed;
         $data['hascalendar']  = !empty($months);
-        $data['months']       = $months;
+        $data['months']       = $this->link_days(
+            $months,
+            array_column($data['days'], 'daykey'),
+            $data['timelineurl'] !== '' ? $courseid : 0
+        );
 
         return $renderer->render_from_template('block_coursectrldates/block', $data);
+    }
+
+    /**
+     * Give the days with dates a link and words: to the list below, or to the timeline for days
+     * the list does not contain.
+     *
+     * @param array $months Calendar months.
+     * @param string[] $listed Days of the list.
+     * @param int $courseid Course for links to the timeline, 0 when the viewer cannot open it.
+     * @return array Calendar months.
+     */
+    private function link_days(array $months, array $listed, int $courseid): array {
+        $url = fn (string $day) => in_array($day, $listed, true)
+            ? '#ccd-' . (int) $this->instance->id . '-day-' . $day
+            : ($courseid ? (new \moodle_url(
+                '/local/coursectrl/timeline.php',
+                ['courseid' => $courseid, 'focus_day' => $day],
+                'day-' . $day
+            ))->out(false) : '');
+        foreach ($months as $m => $month) {
+            $months[$m]['firsturl'] = '';
+            if ($month['hasfirstentry']) {
+                $months[$m]['firsturl'] = $url($month['firstentrykey']);
+                $months[$m]['firstlisted'] = in_array($month['firstentrykey'], $listed, true);
+            }
+            foreach ($month['weeks'] as $w => $week) {
+                foreach ($week['days'] as $d => $day) {
+                    // Explicit values: Mustache would otherwise look the names up in the block's context.
+                    $extra = ['istoday' => !empty($day['istoday']), 'hasentries' => !empty($day['hasentries']),
+                        'hasholidays' => !empty($day['hasholidays']), 'listed' => false, 'url' => '', 'label' => ''];
+                    if ($extra['hasentries']) {
+                        $extra['listed'] = in_array($day['daykey'], $listed, true);
+                        $extra['url'] = $url($day['daykey']);
+                        $key = $day['count'] == 1 ? 'calendar_day_one' : 'calendar_day';
+                        $extra['label'] = get_string($key, 'block_coursectrldates', [
+                            'date' => userdate($day['timestamp'], get_string('strftimedaydate', 'core_langconfig')),
+                            'count' => $day['count'],
+                        ]) . ($extra['istoday'] ? ' (' . get_string('today', 'core_calendar') . ')' : '');
+                    }
+                    $months[$m]['weeks'][$w]['days'][$d] = $extra + $day;
+                }
+            }
+        }
+        return $months;
     }
 
     /**

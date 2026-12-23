@@ -124,7 +124,9 @@ class event_list implements renderable, templatable {
         foreach ($this->events as $event) {
             $ts      = (int) $event['timestamp'];
             // Use user timezone so daykey matches the visible date label.
-            $daykey  = userdate($ts, '%Y-%m-%d');
+            // Without the last argument Moodle drops the zero of the first nine days, and the links
+            // of the calendar would not find them.
+            $daykey  = userdate($ts, '%Y-%m-%d', 99, false);
             $slotkey = $ts;
 
             if (!isset($daygroups[$daykey])) {
@@ -156,7 +158,6 @@ class event_list implements renderable, templatable {
                 $this->courseid,
                 (int) ($event['cmid'] ?? 0)
             );
-            $activityurl = $links['position'] !== '' ? $links['position'] : $timelineurlstr;
 
             $daygroups[$daykey]['slots'][$slotkey]['entries'][] = [
                 'cmid'          => (int) ($event['cmid'] ?? 0),
@@ -164,7 +165,9 @@ class event_list implements renderable, templatable {
                 'modname'       => $modname,
                 'field'         => (string) ($event['eventlabel'] ?? ''),
                 // Entry button: shifts only this CM + this specific field.
-                'activityurl'   => $activityurl,
+                'activityurl'   => $links['position'],
+                // Deleted meanwhile or out of reach: said in words, never shown as a normal link (#7).
+                'unreachable'   => $links['position'] === '',
                 'viewurl'       => $links['view'],
                 'settingsurl'   => $links['settings'],
                 'shiftentryurl' => $this->shift_url(

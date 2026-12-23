@@ -44,6 +44,19 @@ async function openAssistant(page, courseid = env('COURSECTRLDATES_NEWCOURSEID')
   await expect(page.locator(SPLASH)).toBeVisible();
 }
 
+/**
+ * Turn the assistant off and confirm the question about its scope.
+ *
+ * @param {import('@playwright/test').Page} page Page.
+ * @returns {Promise<void>}
+ */
+async function turnOff(page) {
+  await page.locator(SPLASH).getByRole('button', { name: 'Switch off for this course' }).click();
+  const dialog = page.getByRole('dialog').filter({ hasText: 'for all teachers of the course' });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Switch off for this course' }).click();
+}
+
 const failures = [
   ['HTTP 500', (route) => route.fulfill({ status: 500, body: 'Internal Server Error' }), 'could not be saved'],
   ['HTTP 403', (route) => route.fulfill({ status: 403, body: 'Forbidden' }), 'not allowed'],
@@ -56,7 +69,7 @@ const failures = [
 ];
 
 for (const [name, handler, message] of failures) {
-  test(`"Turn off" with ${name} keeps the assistant and says so`, async ({ page }) => {
+  test(`"Switch off for this course" with ${name} keeps the assistant and says so`, async ({ page }) => {
     await openAssistant(page);
     await page.route(SERVICE, handler);
     let reloaded = false;
@@ -65,14 +78,14 @@ for (const [name, handler, message] of failures) {
         reloaded = true;
       }
     });
-    await page.locator(SPLASH).getByRole('button', { name: 'Turn off' }).click();
+    await turnOff(page);
     const error = page.locator(ERROR);
     await expect(error).toBeVisible();
     await expect(error).toContainText(message);
     await expect(error).toBeFocused();
     expect(reloaded).toBe(false);
     // The button is usable again for a retry.
-    await expect(page.locator(SPLASH).getByRole('button', { name: 'Turn off' })).toBeEnabled();
+    await expect(page.locator(SPLASH).getByRole('button', { name: 'Switch off for this course' })).toBeEnabled();
     await expectAccessible(page, SPLASH);
     // The server state did not change: after a reload the assistant is still offered.
     await page.unroute(SERVICE);
@@ -81,11 +94,11 @@ for (const [name, handler, message] of failures) {
   });
 }
 
-test('"Yes" does not navigate when the server fails', async ({ page }) => {
+test('"Check dates now" does not navigate when the server fails', async ({ page }) => {
   await openAssistant(page);
   await page.route(SERVICE, (route) => route.fulfill({ status: 500, body: 'Internal Server Error' }));
   const url = page.url();
-  await page.locator(SPLASH).getByRole('link', { name: 'Yes' }).click();
+  await page.locator(SPLASH).getByRole('link', { name: 'Check dates now' }).click();
   await expect(page.locator(ERROR)).toBeVisible();
   expect(page.url()).toBe(url);
 });
@@ -100,7 +113,7 @@ test('a request that never answers ends with a timeout message', async ({ page }
   await page.locator(BLOCK).evaluate((el) => {
     el.dataset.ajaxTimeout = '1500';
   });
-  await page.locator(SPLASH).getByRole('button', { name: 'Turn off' }).click();
+  await turnOff(page);
   await expect(page.locator(ERROR)).toContainText('did not answer in time');
   expect(held).not.toBeNull();
   await held.abort('timedout');
@@ -118,7 +131,7 @@ test('a student is not offered the assistant', async ({ page }) => {
   await expect(page.getByText('Would you like to set up all new dates')).toHaveCount(0);
 });
 
-test('"Turn off" reloads only after the server confirmed it, and the assistant stays off', async ({ page }) => {
+test('"Switch off for this course" reloads only after the server confirmed it, and the assistant stays off', async ({ page }) => {
   await openAssistant(page, env('COURSECTRLDATES_OFFCOURSEID'));
   // Pass the real request through and keep its answer; the page reloads right after it.
   let body = null;
@@ -128,7 +141,7 @@ test('"Turn off" reloads only after the server confirmed it, and the assistant s
     await route.fulfill({ response });
   });
   const reloaded = page.waitForEvent('load');
-  await page.locator(SPLASH).getByRole('button', { name: 'Turn off' }).click();
+  await turnOff(page);
   await reloaded;
   expect(body[0].error).toBe(false);
   expect(body[0].data).toBe(true);
@@ -136,4 +149,31 @@ test('"Turn off" reloads only after the server confirmed it, and the assistant s
   await expect(page.locator(SPLASH)).toHaveCount(0);
   await page.reload();
   await expect(page.locator(SPLASH)).toHaveCount(0);
+});
+
+test('cancelling "Switch off for this course" sends nothing and returns the focus', async ({ page }) => {
+  await openAssistant(page);
+  let requests = 0;
+  await page.route(SERVICE, (route) => {
+    requests++;
+    return route.continue();
+  });
+  const button = page.locator(SPLASH).getByRole('button', { name: 'Switch off for this course' });
+  await button.click();
+  const dialog = page.getByRole('dialog').filter({ hasText: 'for all teachers of the course' });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(button).toBeFocused();
+  expect(requests).toBe(0);
+});
+
+test('"Later" hides the message until the page is loaded again', async ({ page }) => {
+  await openAssistant(page);
+  await expect(page.locator(SPLASH)).toContainText('until you reload the page');
+  await page.locator(SPLASH).getByRole('button', { name: 'Later' }).click();
+  await expect(page.locator(SPLASH)).toHaveCount(0);
+  await expect(page.locator(`${BLOCK} [data-region="coursectrldates-main"]`)).toBeVisible();
+  await page.reload();
+  await expect(page.locator(SPLASH)).toBeVisible();
 });
