@@ -32,3 +32,24 @@ Holidays come from the cache of `local_coursectrl`, which a scheduled task fills
 external service. When a source has no answer or fails, the event list stays complete and a sentence says that
 the calendar cannot be shown. The cache holds no data of persons or courses; the same test checks this with
 two teachers in two courses.
+
+Measured with the real services on 24 December 2026 (same machine, all months of 2027, milliseconds p50 / p95):
+
+| Source | Months answered | Days with entries | Service, per month | Cache, per month |
+|---|---|---|---|---|
+| OpenHolidays (DE-NW) | 12 of 12 | 96 | 777.0 / 1176.9 | 0.1 / 0.5 |
+| Nager.Date (DE) | 12 of 12 | 19 | 0.1 / 120.9 (one request for the year) | 0.1 / 0.1 |
+
+Rendering the block, one due date per day:
+
+| Dates in the course | Sources switched off | Sources in the cache | Cache empty, no service asked |
+|---|---|---|---|
+| 20 | 42.4 / 54.7 | 42.5 / 50.9 | 43.8 / 57.2 |
+| 100 | 63.1 / 79.0 | 60.7 / 71.6 | 58.1 / 70.0 |
+| 300 | 70.4 / 84.2 | 72.9 / 82.3 | 72.9 / 81.4 |
+
+The sources make no measurable difference to the page. Asking OpenHolidays while a page is built would cost
+about a second per month shown; that is why only the task does it.
+
+`tests/performance/calendar_sources.php` repeats this measurement; the CI runs it against the real services and
+keeps the table as an artifact.

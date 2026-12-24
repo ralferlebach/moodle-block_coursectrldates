@@ -88,6 +88,8 @@ Targeted at Boost/Classic; validate your theme, accessibility and mobile display
 
 Use [GitHub Issues](https://github.com/ralferlebach/moodle-block_coursectrldates/issues) or send a [Pull request](https://github.com/ralferlebach/moodle-block_coursectrldates/pulls). Include Moodle version, browser, steps and screenshots.
 
+Report security problems as described in [SECURITY.md](SECURITY.md), not in a public issue. [CONTRIBUTING.md](CONTRIBUTING.md) says what a contribution needs; [docs/ci.md](docs/ci.md) describes the automated checks.
+
 ## Moodle release support
 
 Declared `supported=[405,503]`; completion of the actual CI matrix and release checks is a separate prerequisite to production approval.

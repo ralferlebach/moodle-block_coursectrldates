@@ -22,7 +22,7 @@
  */
 
 const { test, expect } = require('@playwright/test');
-const { loginAs, open, env, fitsViewport, expectAccessible, setDark } = require('./helpers');
+const { loginAs, open, env, fitsViewport, expectAccessible, setDark, shot } = require('./helpers');
 
 const BLOCK = '[data-region="block-coursectrldates"]';
 const THEMES = env('COURSECTRL_THEMES').split(',');
@@ -56,7 +56,7 @@ async function openBlock(page, courseid, theme = 'boost') {
 
 for (const theme of THEMES) {
   for (const width of [320, 360, 768, 1280]) {
-    test(`${theme}, ${width} px: dates and assistant fit and are accessible`, async ({ page }, testInfo) => {
+    test(`${theme}, ${width} px: dates and assistant fit and are accessible`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await loginAs(page, env('COURSECTRL_TEACHER'), env('COURSECTRL_PASSWORD'));
       for (const [name, course] of [['dates', 'COURSECTRLDATES_COURSEID'], ['assistant', 'COURSECTRLDATES_NEWCOURSEID']]) {
@@ -72,7 +72,7 @@ for (const theme of THEMES) {
         }).map((el) => el.outerHTML.slice(0, 160)));
         expect(covered).toEqual([]);
         await expectAccessible(page, BLOCK);
-        await testInfo.attach(`${theme}-${width}-${name}`, { body: await block.screenshot(), contentType: 'image/png' });
+        await shot(block, `${theme}-${width}-${name}`);
       }
     });
   }
@@ -113,7 +113,7 @@ for (const [name, media, dark] of [
   ['high contrast', { forcedColors: 'active' }, false],
   ['reduced motion', { reducedMotion: 'reduce' }, false],
 ]) {
-  test(`${name}: the dates stay readable and today and dated days are recognisable`, async ({ page }, testInfo) => {
+  test(`${name}: the dates stay readable and today and dated days are recognisable`, async ({ page }) => {
     await page.emulateMedia(media);
     await loginAs(page, env('COURSECTRL_TEACHER'), env('COURSECTRL_PASSWORD'));
     const block = await openBlock(page, env('COURSECTRLDATES_COURSEID'));
@@ -132,7 +132,7 @@ for (const [name, media, dark] of [
     });
     expect(styles.today).not.toBe(styles.plain);
     expect(styles.dated).not.toBe(styles.plain);
-    await testInfo.attach(name, { body: await block.screenshot(), contentType: 'image/png' });
+    await shot(block, name);
   });
 }
 

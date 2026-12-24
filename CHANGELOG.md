@@ -5,6 +5,10 @@ All notable changes to `block_coursectrldates` are documented here.
 ## [1.2.0] – CI without pins
 
 ### Changed
+- CI: every PHPUnit suite runs with its own configuration and its tests are counted from the JUnit report; a
+  missing, empty or foreign suite fails the job. Upgrade from `main`, schema check and deliberate defects
+  that must turn red are part of the run; browser stories always upload screenshots, axe reports and a trace.
+  Described in `docs/ci.md`.
 - README and changelog name the release only; the build number stands in `version.php` alone, so raising it no
   longer fails the README test.
 - CI: notices and deprecations in the PHPUnit summary fail the job; Moodle 5.2 and later no longer turn
@@ -24,6 +28,8 @@ All notable changes to `block_coursectrldates` are documented here.
 - Shift actions form a named group and name what they move (#7).
 
 ### Added
+- Measurement with the real calendar services OpenHolidays and Nager.Date (`docs/performance.md`, #9).
+- `LICENSE`, `SECURITY.md`, `CONTRIBUTING.md` (#10).
 - Measured cost of the block on the course page (`docs/performance.md`, #9).
 - An entry whose activity is gone or out of reach is explained instead of linked like a normal one (#7).
 - Browser stories for 320 to 1280 px, Boost and Classic, dark, forced colours, keyboard, two blocks on one
