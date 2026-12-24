@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component    = 'block_coursectrldates';
-$plugin->version      = 2026123000;
+$plugin->version      = 2026123001;
 $plugin->requires     = 2024100700; // Moodle 4.5.
 $plugin->dependencies = [
     'local_coursectrl' => 2026102100,

@@ -2,9 +2,11 @@
 
 All notable changes to `block_coursectrldates` are documented here.
 
-## [1.2.0] – CI without pins (2026121000)
+## [1.2.0] – CI without pins
 
 ### Changed
+- README and changelog name the release only; the build number stands in `version.php` alone, so raising it no
+  longer fails the README test.
 - CI: notices and deprecations in the PHPUnit summary fail the job; Moodle 5.2 and later no longer turn
   them into failures themselves.
 - CI: `local_coursectrl` is fetched from the newest commit of `development` (`main` only when
