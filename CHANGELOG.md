@@ -5,6 +5,9 @@ All notable changes to `block_coursectrldates` are documented here.
 ## [1.2.0] – CI without pins
 
 ### Changed
+- The measurement of the calendar services in the CI no longer fails with a slightly older `local_coursectrl`.
+- CI: all jobs of a run use the same commits of the sibling plugins; the full run is named "CI complete (full)",
+  and `.github/ruleset-main.json` is a rule for `main` that the owner can import.
 - CI: every PHPUnit suite runs with its own configuration and its tests are counted from the JUnit report; a
   missing, empty or foreign suite fails the job. Upgrade from `main`, schema check and deliberate defects
   that must turn red are part of the run; browser stories always upload screenshots, axe reports and a trace.

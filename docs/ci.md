@@ -42,7 +42,8 @@ kind without a cell.
 
 Sibling plugins (`local_coursectrl`) are installed from the newest commit of `development`, or `main` when that branch
 does not exist. No commit of a sibling is pinned. Moodle itself checks `$plugin->dependencies`; a missing or too old
-sibling ends the installation and the job. The commits used are in `environment.txt` of every job.
+sibling ends the installation and the job. The plan job looks the commits up once, so all jobs of a run use the same
+ones; they are in `family.txt` of every job. A sibling pushed later is used by the next run or by *Re-run all jobs*.
 
 Actions are bound to full commit SHAs, tools to versions, downloads to a checksum.
 
@@ -54,7 +55,8 @@ Actions are bound to full commit SHAs, tools to versions, downloads to a checksu
 - `upgrade_check.sh` installs `main`, upgrades to the state under test and compares the schema.
 - `selftest.sh` checks that a missing suite, a skipped or cancelled job, an unreachable sibling and an invalid
   matrix end red.
-- **CI complete** is the one name to look at: it is green only when every planned job has succeeded.
+- **CI complete** (profile `dev`) and **CI complete (full)** are the names to look at: green only when every planned job
+  has succeeded.
 
 ## Artifacts
 
@@ -63,13 +65,13 @@ Actions are bound to full commit SHAs, tools to versions, downloads to a checksu
 
 ## Branch rules
 
-No ruleset and no required check is active in this repository; a red run does not technically prevent a merge.
-If that is wanted, **CI complete** is the only check to require for `main`. That is a decision of the owner
-and not made by the workflows.
+`.github/ruleset-main.json` is the rule for `main`: changes only through a pull request, **CI complete (full)** green, no force
+push, no deletion. The owner switches it on under *Settings → Rules → Rulesets → New ruleset → Import a ruleset*. A second
+person for the review is not demanded. The workflows neither check nor change this rule.
 
 ## External services
 
-State on 24 December 2026:
+State on 30 December 2026:
 
 | Service | State | Where |
 |---|---|---|

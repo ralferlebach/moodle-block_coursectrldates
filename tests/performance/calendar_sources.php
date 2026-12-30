@@ -36,6 +36,7 @@ require(__DIR__ . '/../../../../config.php');
 global $CFG, $DB;
 require_once($CFG->libdir . '/testing/generator/lib.php');
 require_once($CFG->libdir . '/blocklib.php');
+require_once($CFG->libdir . '/filelib.php');
 
 if (!debugging('', DEBUG_DEVELOPER) && !getenv('CI')) {
     cli_error('Only for test sites (developer debugging).');
