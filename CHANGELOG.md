@@ -5,6 +5,8 @@ All notable changes to `block_coursectrldates` are documented here.
 ## [1.2.0] – CI without pins
 
 ### Changed
+- CI: the coverage report for Coveralls names files as in the repository; before, the paths of the Moodle tree in the
+  CI were sent, so no source could be shown. The rule for `main` also asks for a branch that contains the current `main`.
 - The measurement of the calendar services in the CI no longer fails with a slightly older `local_coursectrl`.
 - CI: all jobs of a run use the same commits of the sibling plugins; the full run is named "CI complete (full)",
   and `.github/ruleset-main.json` is a rule for `main` that the owner can import.
