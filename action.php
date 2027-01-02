@@ -29,50 +29,21 @@
 require_once(__DIR__ . '/../../config.php');
 
 // Globals set up by config.php, declared for static analysis.
-global $DB, $USER;
+global $USER;
 
 $instanceid = required_param('instanceid', PARAM_INT);
 $courseid   = required_param('courseid', PARAM_INT);
 
 require_sesskey();
 
-// Verify that the block instance actually belongs to the given course.
-$blockcontext  = context_block::instance($instanceid, MUST_EXIST);
-$coursecontext = $blockcontext->get_course_context(false);
-if (!$coursecontext || (int) $coursecontext->instanceid !== $courseid) {
-    throw new moodle_exception('invalidcourseid');
-}
+$blockcontext = block_coursectrldates\local\block_instance::require_context($instanceid, $courseid);
 
 $course = get_course($courseid);
 require_login($course, false, null, false, true);
 require_capability('block/coursectrldates:addinstance', $blockcontext);
 
 // Re-enable show_help in block configdata and set force-show preference.
-$record = $DB->get_record(
-    'block_instances',
-    ['id' => $instanceid],
-    'id, configdata',
-    MUST_EXIST
-);
-// phpcs:disable moodle.PHP.ForbiddenFunctions.Found -- Block configdata is written by Moodle, not user input.
-$config = !empty($record->configdata)
-    ? unserialize(
-        base64_decode($record->configdata),
-        ['allowed_classes' => [stdClass::class]]
-    )
-    : null;
-// phpcs:enable moodle.PHP.ForbiddenFunctions.Found
-if (!is_object($config)) {
-    $config = new stdClass();
-}
-$config->show_help = '1';
-$DB->set_field(
-    'block_instances',
-    'configdata',
-    base64_encode(serialize($config)),
-    ['id' => $instanceid]
-);
-
+block_coursectrldates\local\block_instance::set_show_help($instanceid, true);
 $state = new block_coursectrldates\local\splash_state($instanceid, $USER->id);
 $state->reset();
 $state->force();

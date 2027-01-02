@@ -9,9 +9,9 @@ CourseCtrl Dates is a compact Moodle course block showing scheduled activity dat
 ## Requirements
 
 - **Moodle:** 4.5–5.3 declared by `version.php`; installation and tests verified locally on 4.5 and 5.3.
-- **Release:** `1.2.0` (`2026121000`), as declared in `version.php`.
+- **Release:** `1.2.0`; the build number is `$plugin->version` in `version.php`.
 - **CI and release ZIP:** the workflows live in `.github/workflows/` of the repository and are not part of the release ZIP (export-ignore). The release ZIP is the `git archive` of a tagged commit; commit, family versions and the tested matrix are recorded in the CI log of that tag (no manifest file in the ZIP).
-- **Required plugin:** [`local_coursectrl`](https://github.com/ralferlebach/moodle-local_coursectrl) `1.4.0` (`2026102100`) or later, as declared in `version.php` (released together as one family).
+- **Required plugin:** [`local_coursectrl`](https://github.com/ralferlebach/moodle-local_coursectrl) version `2026102100` or later, as declared in `version.php` (released together as one family).
 - **Install path:** `blocks/coursectrldates`.
 - **PHP/database:** follow requirements for the selected Moodle release; mixed branch versions are not a verified integration target.
 
@@ -87,6 +87,8 @@ Targeted at Boost/Classic; validate your theme, accessibility and mobile display
 ## Bug reports, support & feature proposals
 
 Use [GitHub Issues](https://github.com/ralferlebach/moodle-block_coursectrldates/issues) or send a [Pull request](https://github.com/ralferlebach/moodle-block_coursectrldates/pulls). Include Moodle version, browser, steps and screenshots.
+
+Report security problems as described in [SECURITY.md](SECURITY.md), not in a public issue. [CONTRIBUTING.md](CONTRIBUTING.md) says what a contribution needs; [docs/ci.md](docs/ci.md) describes the automated checks.
 
 ## Moodle release support
 

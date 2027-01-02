@@ -36,6 +36,8 @@
     * iscurrentmonth  {bool}
     * hasfirstentry   {bool}
     * firstentrykey   {string}  'Y-m-d' of first day with entries.
+    * firsturl        {string}  Link of that day, as for the day cells.
+    * firstlisted     {bool}
     * weeks           {array}   Week objects.
 
     Week object:
@@ -48,6 +50,10 @@
     * hasentries    {bool}
     * hasholidays   {bool}
     * holidaynames  {array}   [{name}]
+    * istoday       {bool}
+    * url           {string}  With entries: the day in the list below or, when it is not listed, in the timeline.
+    * listed        {bool}    Whether the day is in the list below.
+    * label         {string}  With entries: date and number of dates in words.
     * cellclass     {string}  Space-separated CSS classes (cc, cc-primary, etc.).
 
     Example context (json):
@@ -56,6 +62,7 @@
             "monthlabel": "April 2026",
             "iscurrentmonth": true,
             "hasfirstentry": false,
+            "firsturl": "",
             "firstentrykey": "",
             "weeks": [
                 {"days": [
@@ -77,26 +84,25 @@
             {{#months}}
             <div class="coursectrl-cal-month{{#iscurrentmonth}} month-current{{/iscurrentmonth}}">
                 <div class="small fw-semibold py-1 text-center">
-                    {{#hasfirstentry}}
-                    <a href="#ccd-day-{{firstentrykey}}"
+                    {{#firsturl}}
+                    <a href="{{firsturl}}"
                        class="coursectrl-cal-monthlink"
-                       data-action="jump-to-day"
-                       data-daykey="{{firstentrykey}}">{{monthlabel}}</a>
-                    {{/hasfirstentry}}
-                    {{^hasfirstentry}}{{monthlabel}}{{/hasfirstentry}}
+                       {{#firstlisted}}data-action="jump-to-day"
+                       data-daykey="{{firstentrykey}}"{{/firstlisted}}>{{monthlabel}}</a>
+                    {{/firsturl}}
+                    {{^firsturl}}{{monthlabel}}{{/firsturl}}
                 </div>
                 {{#weeks}}
                 <div class="coursectrl-cal-week">
                     {{#days}}
                     <div class="{{cellclass}}"
-                         {{#hasentries}}
-                         data-action="jump-to-day"
-                         data-daykey="{{daykey}}"
-                         {{/hasentries}}
+                         {{#istoday}}aria-current="date"{{/istoday}}
                          {{#hasholidays}}
                          title="{{#holidaynames}}{{name}} {{/holidaynames}}"
                          {{/hasholidays}}>
-                        {{#inmonth}}{{day}}{{/inmonth}}{{^inmonth}}&nbsp;{{/inmonth}}
+                        {{#hasentries}}{{#url}}<a href="{{url}}" class="block-coursectrldates-day" aria-label="{{label}}" {{#listed}}data-action="jump-to-day" data-daykey="{{daykey}}"{{/listed}}>{{day}}</a>{{/url}}{{^url}}{{day}}<span class="visually-hidden sr-only"> {{label}}</span>{{/url}}{{/hasentries}}
+                        {{^hasentries}}{{#inmonth}}{{day}}{{#istoday}}<span class="visually-hidden sr-only"> ({{#str}} today, core_calendar {{/str}})</span>{{/istoday}}{{/inmonth}}{{^inmonth}}&nbsp;{{/inmonth}}{{/hasentries}}
+                        {{#hasholidays}}<span class="visually-hidden sr-only">{{#holidaynames}}{{name}} {{/holidaynames}}</span>{{/hasholidays}}
                     </div>
                     {{/days}}
                 </div>

@@ -24,6 +24,9 @@
 const { test, expect } = require('@playwright/test');
 const { loginAs, open, env, fitsViewport, expectAccessible } = require('./helpers');
 
+// This file always records a trace, so that the CI artifact holds one also for a green run.
+test.use({ trace: 'on' });
+
 const BLOCK = '[data-region="block-coursectrldates"]';
 
 test.beforeEach(async ({ page }) => {

@@ -89,6 +89,16 @@
           "database": "mariadb"
         },
         {
+          "moodle": "MOODLE_501_STABLE",
+          "php": "8.4",
+          "database": "pgsql"
+        },
+        {
+          "moodle": "MOODLE_502_STABLE",
+          "php": "8.3",
+          "database": "mariadb"
+        },
+        {
           "moodle": "MOODLE_503_STABLE",
           "php": "8.4",
           "database": "pgsql",
@@ -100,6 +110,21 @@
           "moodle": "MOODLE_405_STABLE",
           "php": "8.2",
           "database": "mariadb"
+        },
+        {
+          "moodle": "MOODLE_500_STABLE",
+          "php": "8.3",
+          "database": "pgsql"
+        },
+        {
+          "moodle": "MOODLE_501_STABLE",
+          "php": "8.4",
+          "database": "mariadb"
+        },
+        {
+          "moodle": "MOODLE_502_STABLE",
+          "php": "8.3",
+          "database": "pgsql"
         },
         {
           "moodle": "MOODLE_503_STABLE",
@@ -229,5 +254,23 @@
         "MOODLE_503_STABLE"
       ]
     }
+  },
+  "suites": {
+    "block_coursectrldates": "."
+  },
+  "probes": [
+    {
+      "name": "An activity out of reach is linked like any other",
+      "suite": "block_coursectrldates",
+      "file": "blocks/coursectrldates/classes/output/event_list.php",
+      "filter": "event_list_test",
+      "search": "'unreachable'   => $links['position'] === '',",
+      "replace": "'unreachable'   => false,"
+    }
+  ],
+  "jsprobe": {
+    "file": "amd/src/block.js",
+    "search": "return 'permission';",
+    "replace": "return 'server';"
   }
 }

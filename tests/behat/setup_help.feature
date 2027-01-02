@@ -47,6 +47,18 @@ Feature: Course dates block Termin-Assistent notification
     Then the setup help notification should not be visible
 
   @javascript
+  Scenario: Abschalten asks first and a cancelled request changes nothing
+    Given I log in as "teacher1"
+    And I am on "C1" course homepage
+    And I should see "only hides it until you reload the page"
+    When I click on "Switch off for this course" "button" in the "[data-region='coursectrldates-splash']" "css_element"
+    Then I should see "for all teachers of the course" in the "Switch off the Scheduling Assistant for this course?" "dialogue"
+    When I click on "Cancel" "button" in the "Switch off the Scheduling Assistant for this course?" "dialogue"
+    Then the setup help notification should be visible
+    When I am on "C1" course homepage
+    Then the setup help notification should be visible
+
+  @javascript
   Scenario: Clicking Ja dismisses the Termin-Assistent and navigates to course management
     Given I log in as "teacher1"
     And I am on "C1" course homepage

@@ -278,4 +278,56 @@ final class event_list_test extends advanced_testcase {
 
         $this->assertStringContainsString('courseid=' . self::CID, $ctx['timelineurl']);
     }
+
+    /**
+     * An activity that is gone or out of reach gets no link that looks like a normal one (#7).
+     */
+    public function test_unreachable_activity_is_explained(): void {
+        global $PAGE;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $assign = $this->getDataGenerator()->create_module('assign', ['course' => $course->id]);
+        $gone = (int) $assign->cmid + 1000;
+        $renderer = $PAGE->get_renderer('core');
+        $list = new event_list(
+            [$this->make_event(self::TS_A, (int) $assign->cmid), $this->make_event(self::TS_B, $gone)],
+            2,
+            (int) $course->id
+        );
+        $html = $renderer->render_from_template(
+            'block_coursectrldates/event_list',
+            ['canshift' => true, 'instanceid' => 7] + $list->export_for_template($renderer)
+        );
+        $dom = new \DOMDocument();
+        @$dom->loadHTML($html);
+        $xpath = new \DOMXPath($dom);
+        [$there, $missing] = iterator_to_array($xpath->query('//li'));
+        $count = fn ($node, $kind) => $xpath->query('.//a[@data-link="' . $kind . '"]', $node)->length;
+        $kinds = ['position', 'view', 'settings', 'shift', 'timeline'];
+        $this->assertSame([1, 1, 1, 1, 0], array_map(fn ($kind) => $count($there, $kind), $kinds));
+        $this->assertSame([0, 0, 0, 1, 1], array_map(fn ($kind) => $count($missing, $kind), $kinds));
+        $this->assertStringContainsString(
+            get_string('entry_unreachable', 'block_coursectrldates'),
+            $missing->textContent
+        );
+        // Shift actions name what they move, and are a group of their own.
+        $label = $xpath->evaluate('string(.//a[@data-link="shift"]/@aria-label)', $there);
+        $this->assertStringContainsString('Activity ' . $assign->cmid, $label);
+        $this->assertGreaterThan(0, $xpath->query('//*[@role="group"]//a[@data-link="shift"]')->length);
+        $this->assertSame(1, $xpath->query('//*[starts-with(@id, "ccd-7-day-")]')->length);
+    }
+
+    /**
+     * Keys of the first nine days of a month have two digits, as in the calendar that links to them.
+     */
+    public function test_day_keys_match_the_calendar(): void {
+        $this->resetAfterTest();
+        $time = make_timestamp(2027, 2, 5, 12);
+        $calendar = (new \local_coursectrl\local\analysis\calendar_grid_builder())->build($time, $time + DAYSECS, [
+            ['timestamp' => $time, 'cmid' => 1, 'name' => 'A', 'modname' => 'assign', 'fieldlabel' => 'Due'],
+        ], $time);
+        $this->assertSame('2027-02-05', $calendar[0]['firstentrykey']);
+        $this->assertSame('2027-02-05', $this->export([$this->make_event($time)])['days'][0]['daykey']);
+    }
 }

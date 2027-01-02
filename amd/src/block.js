@@ -19,13 +19,13 @@
  * Handles three responsibilities:
  *   1. Scroll the mini-calendar strip to the current month on page load.
  *   2. Scroll the event list to a specific day when a calendar cell is clicked.
- *   3. Manage Termin-Assistent notification actions (Ja / Nein / Abschalten).
+ *   3. Manage Termin-Assistent notification actions (check now / later / switch off for this course).
  *
  * @module     block_coursectrldates/block
  * @copyright  2026 Ralf Erlebach
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-define(['core/ajax', 'core/str'], function(Ajax, Str) {
+define(['core/ajax', 'core/str', 'core/notification'], function(Ajax, Str, Notification) {
 
     'use strict';
 
@@ -215,11 +215,32 @@ define(['core/ajax', 'core/str'], function(Ajax, Str) {
     };
 
     /**
+     * Ask before the assistant is switched off for everybody who edits the course.
+     *
+     * @param {Element} button Button that gets the focus back.
+     * @returns {Promise<boolean>} True when confirmed, false when cancelled.
+     */
+    var confirmDisable = function(button) {
+        return Str.get_strings([
+            {key: 'disable_confirm_title', component: 'block_coursectrldates'},
+            {key: 'disable_confirm', component: 'block_coursectrldates'},
+            {key: 'help_no', component: 'block_coursectrldates'},
+        ]).then(function(texts) {
+            return Notification.saveCancelPromise(texts[0], texts[1], texts[2], {triggerElement: button});
+        }).then(function() {
+            return true;
+        }, function() {
+            // Cancelled, closed or not shown at all: nothing is changed.
+            return false;
+        });
+    };
+
+    /**
      * Attach delegated handlers for all three help-notification actions.
      *
      *   data-action="dismiss-help-and-go"  — dismiss permanently, then navigate to managepageurl.
      *   data-action="defer-help"           — remove from DOM, no server call.
-     *   data-action="disable-help"         — disable Termin-Assistent for all users, then reload.
+     *   data-action="disable-help"         — after a confirmation, disable Termin-Assistent for all users, then reload.
      *
      * Navigation and reload happen only after the server confirmed the change; a failure
      * keeps the splash, shows an accessible message and allows a retry.
@@ -231,7 +252,7 @@ define(['core/ajax', 'core/str'], function(Ajax, Str) {
         root.addEventListener('click', function(e) {
             var helpcard = root.querySelector('[data-region="coursectrldates-splash"]');
 
-            // "Ja" — dismiss permanently and navigate to managepageurl.
+            // "Check dates now" — dismiss permanently and navigate to managepageurl.
             var btnYes = e.target.closest('[data-action="dismiss-help-and-go"]');
             if (btnYes) {
                 e.preventDefault();
@@ -242,7 +263,7 @@ define(['core/ajax', 'core/str'], function(Ajax, Str) {
                 return;
             }
 
-            // "Nein" — remove from DOM without a server call.
+            // "Later" — remove from DOM without a server call; the focus moves on to the dates.
             var btnLater = e.target.closest('[data-action="defer-help"]');
             if (btnLater) {
                 e.preventDefault();
@@ -252,17 +273,23 @@ define(['core/ajax', 'core/str'], function(Ajax, Str) {
                 var maincontent = root.querySelector('[data-region="coursectrldates-main"]');
                 if (maincontent) {
                     maincontent.classList.remove('block-coursectrldates-hidden');
+                    maincontent.focus({preventScroll: true});
                 }
                 return;
             }
 
-            // "Abschalten" — disable Termin-Assistent for all users, then reload.
+            // "Switch off for this course" — disable Termin-Assistent for all users, then reload.
             var btnOff = e.target.closest('[data-action="disable-help"]');
             if (btnOff) {
                 e.preventDefault();
-                runAction(root, btnOff, 'disable_help', function() {
-                    window.location.reload();
-                });
+                if (btnOff.getAttribute('aria-disabled') === 'true') {
+                    return;
+                }
+                confirmDisable(btnOff).then(function(confirmed) {
+                    return confirmed ? runAction(root, btnOff, 'disable_help', function() {
+                        window.location.reload();
+                    }) : null;
+                }).catch(Notification.exception);
                 return;
             }
         });
@@ -296,7 +323,7 @@ define(['core/ajax', 'core/str'], function(Ajax, Str) {
      * Attach a delegated click handler for data-action="jump-to-day".
      *
      * Clicking a highlighted calendar cell scrolls the event list to the
-     * corresponding day card (id="ccd-day-YYYY-MM-DD").
+     * corresponding day of the same block and moves the focus there.
      *
      * @param {Element} root Block root element.
      * @returns {void}
@@ -311,12 +338,17 @@ define(['core/ajax', 'core/str'], function(Ajax, Str) {
             if (!daykey) {
                 return;
             }
-            var target = root.querySelector('#ccd-day-' + daykey);
+            var target = root.querySelector('[data-region="coursectrldates-day"][data-daykey="' + daykey + '"]');
             if (!target) {
                 return;
             }
             e.preventDefault();
-            target.scrollIntoView({behavior: 'smooth', block: 'start'});
+            var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            target.scrollIntoView({behavior: calm ? 'auto' : 'smooth', block: 'start'});
+            var heading = target.querySelector('[tabindex="-1"]');
+            if (heading) {
+                heading.focus({preventScroll: true});
+            }
         });
     };
 
@@ -328,9 +360,11 @@ define(['core/ajax', 'core/str'], function(Ajax, Str) {
          * @returns {void}
          */
         init: function(root) {
-            if (!root) {
+            if (!root || root.dataset.coursectrldatesReady) {
+                // Rendered again or initialised by another instance: never bind the handlers twice.
                 return;
             }
+            root.dataset.coursectrldatesReady = '1';
             scrollCalendarToToday(root);
             attachJumpToDay(root);
             attachHelpHandlers(root);
